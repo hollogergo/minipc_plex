@@ -1,0 +1,67 @@
+services:
+
+  # ─────────────────────────────────────────
+  # qBittorrent
+  # ─────────────────────────────────────────
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Budapest
+      - WEBUI_PORT=8080
+    volumes:
+      - ./config/qbittorrent:/config
+      - ./downloads:/downloads
+    ports:
+      - 8080:8080        # WebUI
+      - 6881:6881        # torrent TCP
+      - 6881:6881/udp    # torrent UDP
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────
+  # Plex Media Server
+  # ─────────────────────────────────────────
+  plex:
+    image: lscr.io/linuxserver/plex:latest
+    container_name: plex
+    network_mode: host           # recommended for Plex discovery (port 32400)
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Budapest
+      - VERSION=docker
+      - PLEX_CLAIM=             # optional: https://www.plex.tv/claim
+    volumes:
+      - ./config/plex:/config
+      - ./media/tv:/tv
+      - ./media/movies:/movies
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────
+  # WireGuard – wg-easy (grafikus WebUI)
+  # ─────────────────────────────────────────
+  wg-easy:
+    image: ghcr.io/wg-easy/wg-easy:latest
+    container_name: wg-easy
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    environment:
+      - TZ=Europe/Budapest
+      - WG_HOST=auto              # add meg a szervered publikus IP-jét vagy domainjét
+      - WG_PORT=51820
+      - WG_DEFAULT_DNS=1.1.1.1
+      - WG_ALLOWED_IPS=0.0.0.0/0 # full tunnel; LAN-only: 192.168.1.0/24
+      # Jelszó hash (Gergo1119!) – $-ek escapelve $$-re Docker Compose miatt
+      - PASSWORD_HASH=$$2b$$12$$iV5lLb7dvDaWsBbwjPnNUup6fuNMiDN27slytDU1nMRInYRpOjcgu
+    volumes:
+      - ./config/wireguard:/etc/wireguard
+    ports:
+      - 51820:51820/udp   # WireGuard tunnel
+      - 51821:51821/tcp   # WebUI
+    sysctls:
+      - net.ipv4.conf.all.src_valid_mark=1
+      - net.ipv4.ip_forward=1
+    restart: unless-stopped
